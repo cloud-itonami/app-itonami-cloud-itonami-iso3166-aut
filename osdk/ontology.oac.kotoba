@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-aut
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.autmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-aut")
+  (:iri-base "https://itonami.cloud/ns/aut-market-entry-compliance#")
+
+  (class :aut-market-entry-compliance/MarketEntryProcedure
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/applicantName :aut-market-entry-compliance/registrationNumber :aut-market-entry-compliance/currentPhase :aut-market-entry-compliance/submissionTimestamp :aut-market-entry-compliance/isVerified])
+    (:invariant "A procedure may only transition to a phase whose orderIndex is exactly one greater than its current phase, or to a terminal phase.")
+    (:meaning "Defines the valid state machine for market-entry procedure lifecycle transitions."))
+
+  (class :aut-market-entry-compliance/StatuteProvision
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/provisionCode :aut-market-entry-compliance/provisionText :aut-market-entry-compliance/sourceUrl :aut-market-entry-compliance/retrievedAt :aut-market-entry-compliance/isEnforceable])
+    (:invariant "No provision or culture item may exist without a non-empty sourceUrl and a retrievedAt timestamp; items without spec-basis must never be fab")
+    (:meaning "Enforces that every statute provision and culture catalog item must cite a source URL that was actually fetched and read."))
+
+  (class :aut-market-entry-compliance/RegionalCultureItem
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/itemName :aut-market-entry-compliance/category :aut-market-entry-compliance/sourceUrl :aut-market-entry-compliance/retrievedAt :aut-market-entry-compliance/hasSpecBasis])
+    (:invariant "Every evaluation must reference at least one statute provision and produce a determination that is recorded in the audit ledger.")
+    (:meaning "Specifies the compliance evaluation contract that the market-entry-compliance-governor must satisfy."))
+
+  (class :aut-market-entry-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/governorType :aut-market-entry-compliance/lastEvaluationTimestamp :aut-market-entry-compliance/evaluationCount :aut-market-entry-compliance/isOperational :aut-market-entry-compliance/contractVersion])
+    (:invariant "An entry with isImmutable=true must have a payloadHash that matches the stored payload; any mutation attempt must be rejected.")
+    (:meaning "Guarantees that once an audit ledger entry is sealed, it cannot be altered or deleted."))
+
+  (class :aut-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/phaseCode :aut-market-entry-compliance/phaseLabel :aut-market-entry-compliance/isTerminal :aut-market-entry-compliance/orderIndex :aut-market-entry-compliance/transitionTimestamp])
+    (:invariant "All objectTypes in this ontology must be scoped to iso3166 code AUT; cross-jurisdiction references are out of scope for this repository.")
+    (:meaning "Restricts all ontology operations to the AUT (Austria) ISO 3166-1 alpha-3 jurisdiction."))
+
+  (class :aut-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:aut-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :aut-market-entry-compliance/entityId)
+    (:required [:aut-market-entry-compliance/entityId :aut-market-entry-compliance/actionType :aut-market-entry-compliance/actorId :aut-market-entry-compliance/occurredAt :aut-market-entry-compliance/payloadHash :aut-market-entry-compliance/isImmutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable record in the audit ledger documenting a governance action, compliance determination, or data mutation within the ontology."))
+
+  (relation :aut-market-entry-compliance/procedureHasPhase
+    (:from :aut-market-entry-compliance/MarketEntryProcedure)
+    (:to :aut-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :aut-market-entry-compliance/entityId))
+
+  (relation :aut-market-entry-compliance/procedureEvaluatedBy
+    (:from :aut-market-entry-compliance/MarketEntryProcedure)
+    (:to :aut-market-entry-compliance/ComplianceGovernor)
+    (:foreign-key :aut-market-entry-compliance/entityId))
+
+  (relation :aut-market-entry-compliance/procedureSubjectToProvision
+    (:from :aut-market-entry-compliance/MarketEntryProcedure)
+    (:to :aut-market-entry-compliance/StatuteProvision)
+    (:foreign-key :aut-market-entry-compliance/entityId))
+
+  (relation :aut-market-entry-compliance/governorRecordsAudit
+    (:from :aut-market-entry-compliance/ComplianceGovernor)
+    (:to :aut-market-entry-compliance/AuditLedgerEntry)
+    (:foreign-key :aut-market-entry-compliance/entityId))
+
+  (relation :aut-market-entry-compliance/cultureItemReferencedByProvision
+    (:from :aut-market-entry-compliance/StatuteProvision)
+    (:to :aut-market-entry-compliance/RegionalCultureItem)
+    (:foreign-key :aut-market-entry-compliance/entityId))
+
+  (action :aut-market-entry-compliance/submit-market-entry-procedure
+    (:target :aut-market-entry-compliance/MarketEntryProcedure)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry procedure record and transitions it to the initial application phase."))
+
+  (action :aut-market-entry-compliance/evaluate-compliance
+    (:target :aut-market-entry-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers the governor to evaluate a market-entry procedure against all applicable statute provisions and produce a determination."))
+
+  (action :aut-market-entry-compliance/register-culture-item
+    (:target :aut-market-entry-compliance/RegionalCultureItem)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds a new entry to the regional-culture catalog with mandatory source provenance and retrieved-at timestamp."))
+
+  (action :aut-market-entry-compliance/seal-audit-entry
+    (:target :aut-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks an audit ledger entry as immutable, preventing further modification and computing its integrity hash."))
+
+  (action :aut-market-entry-compliance/verify-firmenbuch-registration
+    (:target :aut-market-entry-compliance/MarketEntryProcedure)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Independently verifies the firmenbuch registration number against the Austrian commercial register and updates the verification status."))
+
+)
